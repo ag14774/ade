@@ -368,6 +368,21 @@ async function conversationsIn(kit: Kit, io: Io, dir: string): Promise<Conversat
 // a conversation and its subagents' count as one.
 const topLevel = (list: Conversation[]) => list.filter((c) => !c.parent || !list.some((p) => p.id === c.parent))
 
+// The IDs of `list` by their depth there, deepest first: a subagent's
+// conversation is a level below the one it works for; one whose parent isn't
+// listed is top level. A loop of parents ends after 16 levels.
+function byDepth(list: Conversation[]): string[][] {
+  const parentOf = new Map(list.map((c) => [c.id, c.parent]))
+  const levels = new Map<number, string[]>()
+  for (const { id } of list) {
+    let level = 0
+    for (let parent = parentOf.get(id); parent && parentOf.has(parent) && level < 16; parent = parentOf.get(parent))
+      level++
+    levels.set(level, [...(levels.get(level) ?? []), id])
+  }
+  return [...levels].sort(([a], [b]) => b - a).map(([, ids]) => ids)
+}
+
 const plural = (count: number, word: string) => `${count === 1 ? "a" : count} ${word}${count === 1 ? "" : "s"}`
 
 // Where the conversations of the worktree `dir` go once it is removed: the
@@ -379,17 +394,22 @@ async function refuge(kit: Kit, io: Io, repo: Repository, dir: string) {
 }
 
 // Move the conversations of a removed worktree to `dir` (see Agent's
-// moveConversations), and say so; a failure is only a warning.
+// moveConversations), and say so; a failure is only a warning. A level at a
+// time, deepest first, each after the one below, whatever became of it: an
+// agent may move a conversation's subagents' along with it (OpenCode does, see
+// its adapter), and this way each move finds its conversation where it was.
 async function moveOut(kit: Kit, io: Io, conversations: Conversation[], dir: string) {
+  const warnings = new Set<string>()
   try {
     const agent = await loadAgent(kit)
     if (!agent.moveConversations) return
-    const ids = conversations.map((c) => c.id)
-    await agent.moveConversations(ids, dir, io.env)
-    io.say(`moved ${plural(topLevel(conversations).length, "conversation")} to ${basename(dir)}`)
+    for (const ids of byDepth(conversations))
+      await agent.moveConversations(ids, dir, io.env).catch((error) => void warnings.add(message(error)))
   } catch (error) {
-    io.say(`${COMMAND.rm}: warning: ${message(error)}`)
+    warnings.add(message(error))
   }
+  for (const warning of warnings) io.say(`${COMMAND.rm}: warning: ${warning}`)
+  if (!warnings.size) io.say(`moved ${plural(topLevel(conversations).length, "conversation")} to ${basename(dir)}`)
 }
 
 // rm: remove the worktree of a branch, folder name or path (-f: even with

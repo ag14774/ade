@@ -60,6 +60,11 @@ and tests, and the agent panes no longer need a script of their own.
   makes it "waiting for the user", else one working makes it "working". From
   OpenCode 2.3, subagents run in the background and their conversation goes
   idle meanwhile, so `status` said "idle".
+- Removing a worktree moves its subagents' conversations first, a level at a
+  time, deepest first. From OpenCode 2.4.2, moving a conversation also moves
+  its subagents' in its folder, so a subagent's could be moved twice: woken
+  for a move within its new folder, with a second location message in its
+  history.
 - Agent adapters of your own can have `resume`, `forgetGone`,
   `conversationsIn` and `moveConversations`.
 - `starter/`: a setup to copy and own, with `starter/link.sh`, which runs

@@ -141,7 +141,13 @@ export default (kit: Kit) => {
         }
       })
     },
-    // A session moves alone, without its subagents' sessions.
+    // Each session is moved by its own request. 2.2.5 moves it alone; 2.4.2
+    // and later also move its subagents' sessions that are in its folder, and
+    // a subagent's own move after that would be a move within its new folder,
+    // which OpenCode still carries out (waking it, with a location message in
+    // its history). ade worktree rm moves a level at a time, deepest first
+    // (moveOut in worktrees.ts), so each move finds its session in the removed
+    // folder, without subagents' sessions left there to take along.
     moveConversations: async (ids, dir, env) => {
       if (!(await serving(env)))
         throw new Error(`OpenCode's service stopped; its conversations were not moved to ${dir}`)

@@ -130,7 +130,9 @@ export interface Agent {
   // moves the others out with moveConversations once it is removed.
   conversationsIn?(dir: string, env: Record<string, string | undefined>): Promise<Conversation[]>
   // Move the conversations `ids` (idle ones, from conversationsIn) to the
-  // folder `dir`, where they carry on; their own folder may be gone.
+  // folder `dir`, where they carry on; their own folder may be gone. ade
+  // worktree rm moves a level of subagents' at a time, deepest first: a
+  // subagent's conversation before the one it works for.
   moveConversations?(ids: string[], dir: string, env: Record<string, string | undefined>): Promise<void>
 }
 

@@ -71,8 +71,8 @@ const kitWith = (multiplexer = "none"): Kit =>
 // reaches your service: its service runs at FAKE_OPENCODE_URL (unset:
 // stopped) with the locations FAKE_OPENCODE_LOCATIONS, the sessions
 // FAKE_OPENCODE_SESSIONS (a list, on one page) of which FAKE_OPENCODE_ACTIVE
-// are running, its API fails with FAKE_OPENCODE_FAIL set, and each call is
-// logged to FAKE_OPENCODE_LOG.
+// are running, its API fails with FAKE_OPENCODE_FAIL set, moving the session
+// FAKE_OPENCODE_STUCK fails, and each call is logged to FAKE_OPENCODE_LOG.
 const bin = join(temp, "bin")
 mkdirSync(bin)
 writeFileSync(
@@ -87,6 +87,7 @@ case "$1 $2 $3" in
   "api get /api/debug/location") fail; echo "\${FAKE_OPENCODE_LOCATIONS:-[]}" ;;
   "api get /api/session/active") fail; echo "{\\"data\\":$active}" ;;
   "api get /api/session?"*) fail; echo "{\\"data\\":$sessions,\\"cursor\\":{}}" ;;
+  "api post /api/session/$FAKE_OPENCODE_STUCK/move") echo "{\\"message\\":\\"stuck\\"}"; exit 1 ;;
   "api delete "* | "api post "*) fail ;;
   *) exit 1 ;;
 esac
@@ -513,6 +514,39 @@ test("remove: once it is removed, its idle conversations move to the default bra
   await remove(kitWith(), r.io, ["quiet"])
   assert.deepEqual(r.said, ["removed quiet"])
   assert.deepEqual(s.calls(), ["service status", "service status"])
+})
+
+test("remove: subagents' conversations move first, a level at a time, deepest first; a failed level only warns", async () => {
+  const main = join(project, "main")
+  const nest = join(project, "nest")
+  const sessions = [
+    session("ses_plan", nest),
+    session("ses_task", nest, { parentID: "ses_plan" }),
+    session("ses_probe", join(nest, "sub"), { parentID: "ses_task" }),
+    session("ses_lone", nest),
+    session("ses_stray", nest, { parentID: "ses_elsewhere" }), // its parent isn't there: top level
+  ]
+  const levels = [["ses_probe"], ["ses_task"], ["ses_lone", "ses_plan", "ses_stray"]]
+  // As moved: each level's moves after the level below's, in any order within it.
+  const byLevel = (moves: string[]) => [moves.slice(0, 1), moves.slice(1, 2), moves.slice(2).sort()]
+  for (const stuck of ["", "ses_task"]) {
+    git(project, "worktree", "add", "-q", "-b", "nest", "nest", "main")
+    const s = serving(sessions)
+    const r = ioIn(main, { ...s.env, FAKE_OPENCODE_STUCK: stuck })
+    await remove(kitWith(), r.io, ["nest"])
+    const moves = s.calls().filter((call) => call.startsWith("api post "))
+    assert.deepEqual(
+      byLevel(moves),
+      levels.map((ids) => moved(ids, main)),
+    )
+    assert.deepEqual(r.said, [
+      "removed nest",
+      stuck
+        ? `ade worktree rm: warning: OpenCode could not move 1 of 1 conversations to ${main}: ses_task: stuck`
+        : "moved 3 conversations to main",
+    ])
+    git(project, "branch", "-q", "-D", "nest")
+  }
 })
 
 test("remove: with the default branch's worktree removed, its conversations move to the project folder", async () => {
