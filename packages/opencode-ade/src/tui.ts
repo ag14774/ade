@@ -101,6 +101,12 @@ export default Plugin.define({
       const client = context.client
       const fork = await client.session.fork({ sessionID: copy.sessionID, before: copy.before })
       try {
+        // OpenCode (2.3 and later) puts a notice that it is a fork in a new
+        // fork's inbox. The move would deliver it, and the copy would answer it
+        // in the original's folder before its tab opens, with no pane showing
+        // it. The brief says it is a copy. Without a notice (2.2.5), the cancel
+        // does nothing.
+        await client.session.inbox.cancel({ sessionID: fork.id, inboxID: `msg_fork_notice_${fork.id}` })
         await client.session.move({ sessionID: fork.id, directory: prepared.stdout.trim() })
         if (copy.compact) await client.session.compact({ sessionID: fork.id })
         await client.experimental.session.wait({ sessionID: fork.id })

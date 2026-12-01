@@ -50,6 +50,12 @@ and tests, and the agent panes no longer need a script of their own.
   the folder is gone. An agent removing its own worktree moves out first
   (`session_move`), then removes it in a later step; the ADE plugin's
   instructions say so.
+- `delegate` with the context, on OpenCode 2.3 or newer: the copy no longer
+  runs a turn nobody asked for before its brief, answering OpenCode's fork
+  notice in the original worktree, with every tool, before its tab opens
+  (with a summary: on the whole conversation, which the summary then
+  included). A question in that turn left `delegate` waiting until it gave
+  up.
 - Agent adapters of your own can have `resume`, `forgetGone`,
   `conversationsIn` and `moveConversations`.
 - `starter/`: a setup to copy and own, with `starter/link.sh`, which runs

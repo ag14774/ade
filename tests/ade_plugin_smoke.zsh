@@ -238,6 +238,16 @@ copy=$(newest "$TMP/proj/feat-full")
 [[ -n $copy && $copy != "$sid_p" ]] || fail "no copied conversation in the new worktree"
 history "$copy" | grep -q copy-marker || fail "the copy lacks the conversation's history"
 wait_for 60 history_has "$copy" "word copied" || fail "the copy did not get the brief"
+# OpenCode (2.3 and later) puts a notice in a new fork's inbox, which the move
+# would deliver and the copy answer: the plugin cancels it.
+quiet_until_brief() { # $1 = copy: no answer between the copied history and the brief
+  history "$1" | jq -e '[.data // . | .[]] as $m
+    | ([$m | to_entries[] | select(.value.type == "shell" and (.value.command // "" | test("copy-marker"))) | .key] | last) as $from
+    | ([$m | to_entries[] | select(.value.type == "user" and (.value.text // "" | test("word copied"))) | .key] | first) as $to
+    | $from != null and $to != null and ([$m[$from + 1:$to][] | select(.type == "assistant")] | length == 0)' >/dev/null
+}
+quiet_until_brief "$copy" \
+  || fail "the copy answered before its brief: $(history "$copy" | jq -c '[.data // . | .[] | .type]')"
 [[ $(oc_cli api GET "/api/session/$sid_p" 2>/dev/null | jq -r '.data.location.directory') == "$TMP/proj/main" ]] \
   || fail "the original conversation should stay where it was"
 
