@@ -48,8 +48,8 @@ and tests, and the agent panes no longer need a script of their own.
   removed), and refuse a worktree with a running conversation, `-f` or not,
   naming it: a running conversation moves only at the end of its step, after
   the folder is gone. An agent removing its own worktree moves out first
-  (`session_move`), then removes it in a later step; the ADE plugin's
-  instructions say so.
+  (`opencode_session_move`, the tool's name on OpenCode 2.2.5 and 2.4), then
+  removes it in a later step; the ADE plugin's instructions say so.
 - `delegate` with the context, on OpenCode 2.3 or newer: the copy no longer
   runs a turn nobody asked for before its brief, answering OpenCode's fork
   notice in the original worktree, with every tool, before its tab opens

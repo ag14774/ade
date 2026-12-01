@@ -61,8 +61,9 @@ Set `ADE_LOG=FILE` to append each command `ade` runs to a file, and
   agent forgets the worktree (the adapter's `forgetGone`). While one of the
   worktree's conversations is running it refuses, `-f` or not, and names it:
   a running conversation moves only at the end of its current step, too late.
-  Move it out first (an agent: `session_move`), then remove the worktree in a
-  later step. When the agent can't be asked, that is only a warning.
+  Move it out first (an agent: `opencode_session_move`), then remove the
+  worktree in a later step. When the agent can't be asked, that is only a
+  warning.
 - `ade worktree prune [-y] [-n] [-m]`: removes the worktrees whose remote
   branch was deleted (`-m`: also those merged through a GitHub PR, matched by
   the branch's exact last commit), never the one you are in or the default
