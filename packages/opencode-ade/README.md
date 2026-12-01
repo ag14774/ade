@@ -15,7 +15,8 @@ them, through [ade-kit](../ade-kit):
 - `status` answers "how are the other worktrees doing?": each worktree's
   branch, uncommitted changes, commits ahead of the base, whether it has a tab,
   and its latest conversation (working, waiting for you, idle, failed or
-  interrupted) with the start of its last answer. Read-only.
+  interrupted; working or waiting for you while one of its subagents is) with
+  the start of its last answer. Read-only.
 
 `delegate` and `status` work on the repository of the conversation's folder;
 for another one the agent passes a folder in it as `directory`. OpenCode's own

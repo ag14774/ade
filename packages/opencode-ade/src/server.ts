@@ -16,8 +16,9 @@ import type { Copy, Task } from "./delegate.ts"
 import { delegated, delegation } from "./delegate.ts"
 import { serverDigest } from "./digest.ts"
 import { Ade } from "./rpc.ts"
+import { descendantsOf } from "./sessions.ts"
 import type { Conversation, Worktree } from "./worktrees.ts"
-import { describe, excerpt, stateOf } from "./worktrees.ts"
+import { describe, excerpt, stateOf, withSubagents } from "./worktrees.ts"
 
 type Action = "show_file" | "delegate" | "status"
 // ran: the pane ran the command (otherwise `message` says why not).
@@ -41,6 +42,7 @@ const RUNNING = serverDigest() ?? "unknown"
 const CLAIM_TIMEOUT_MS = 5_000
 const TIMEOUT_MS: Record<Action, number> = { show_file: 15_000, delegate: 120_000, status: 30_000 }
 const COMPACT_TIMEOUT_MS = 300_000
+const PAGE = 1000 // sessions per list request
 
 // The environment instructions, which the app part builds from the ADE config.
 const ENVIRONMENT_KEY = "ade.environment"
@@ -168,15 +170,34 @@ export default Plugin.define({
       return { ok: false, message: `Nothing was delegated: ${result.message || "the worktree command failed."}` }
     }
 
-    // The latest top-level conversation in `directory`: what it is doing, and
-    // the start of its last answer.
+    // A session's subagents' sessions, page by page.
+    const childrenOf = async (parentID: string) => {
+      const children: any[] = []
+      for (let cursor: string | undefined; ;) {
+        const page = (await ctx.session.list({ parentID, limit: PAGE, ...(cursor ? { cursor } : {}) })) as any
+        const sessions: any[] = page?.data ?? page ?? []
+        children.push(...sessions)
+        const next = page?.cursor?.next
+        if (sessions.length < PAGE || typeof next !== "string" || next === cursor) return children
+        cursor = next
+      }
+    }
+
+    // The latest top-level conversation in `directory`: what it is doing, with
+    // its subagents, and the start of its last answer.
     const conversationIn = async (directory: string): Promise<Conversation | null> => {
       const page = (await ctx.session.list({ directory, parentID: null, limit: 1, order: "desc" })) as any
       const info = (page?.data ?? page)?.[0]
       if (!info) return null
-      const messages = (await ctx.session.context({ sessionID: info.id })) as any[]
+      const [messages, subagents] = await Promise.all([
+        ctx.session.context({ sessionID: info.id }) as Promise<any[]>,
+        descendantsOf(info.id, childrenOf).catch(() => []),
+      ])
       const last = messages.findLast((message) => message.type === "assistant")
-      const state = stateOf(info, last, waiting.has(info.id))
+      const state = withSubagents(
+        stateOf(info, last, waiting.has(info.id)),
+        subagents.map((subagent) => ({ info: subagent, waiting: waiting.has(subagent.id) })),
+      )
       const text = excerpt(last)
       return { id: info.id, ...(info.title ? { title: info.title } : {}), state, ...(text ? { last: text } : {}) }
     }

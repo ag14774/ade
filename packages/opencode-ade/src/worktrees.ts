@@ -19,6 +19,9 @@ export type Answer = {
   content?: { type: string; name?: string; text?: string; state?: { status?: string } }[]
 }
 
+const busy = (info: Record) =>
+  info.time.busy !== undefined && (info.time.idle === undefined || info.time.busy > info.time.idle)
+
 // What a conversation is doing: `waiting` when a permission request or
 // question of it is pending.
 export function stateOf(info: Record, last: Answer | undefined, waiting: boolean) {
@@ -26,12 +29,21 @@ export function stateOf(info: Record, last: Answer | undefined, waiting: boolean
   const asking = last?.content?.some(
     (part) => part.type === "tool" && part.name === "question" && part.state?.status === "running",
   )
-  const busy = info.time.busy !== undefined && (info.time.idle === undefined || info.time.busy > info.time.idle)
   if (waiting || asking) return "waiting for the user"
-  if (busy) return "working"
+  if (busy(info)) return "working"
   if (info.outcome === "failed" || last?.error) return "failed"
   if (info.outcome === "interrupted") return "interrupted"
   return "idle"
+}
+
+// What a conversation in `state` is doing, counting its subagents' sessions
+// (at any depth), each with whether a permission request or question of it is
+// pending. Subagents can run in the background (always, from OpenCode 2.3):
+// the conversation's own turn ends, and it waits idle for their reports.
+export function withSubagents(state: string, subagents: { info: Record; waiting: boolean }[]) {
+  if (state === "waiting for the user" || subagents.some((subagent) => subagent.waiting)) return "waiting for the user"
+  if (state === "working" || subagents.some((subagent) => busy(subagent.info))) return "working"
+  return state
 }
 
 // The start of an answer's text, on one line.

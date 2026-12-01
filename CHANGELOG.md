@@ -56,6 +56,10 @@ and tests, and the agent panes no longer need a script of their own.
   (with a summary: on the whole conversation, which the summary then
   included). A question in that turn left `delegate` waiting until it gave
   up.
+- The `status` tool counts a conversation's subagents: one waiting for you
+  makes it "waiting for the user", else one working makes it "working". From
+  OpenCode 2.3, subagents run in the background and their conversation goes
+  idle meanwhile, so `status` said "idle".
 - Agent adapters of your own can have `resume`, `forgetGone`,
   `conversationsIn` and `moveConversations`.
 - `starter/`: a setup to copy and own, with `starter/link.sh`, which runs

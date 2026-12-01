@@ -7,7 +7,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 // The server part's own files: server.ts and what it imports from src/.
-export const SERVER_FILES = ["server.ts", "rpc.ts", "digest.ts", "delegate.ts", "worktrees.ts"]
+export const SERVER_FILES = ["server.ts", "rpc.ts", "digest.ts", "delegate.ts", "sessions.ts", "worktrees.ts"]
 
 export function serverDigest(): string | undefined {
   try {

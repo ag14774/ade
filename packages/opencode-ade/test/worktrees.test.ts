@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Worktree } from "../src/worktrees.ts"
-import { describe, excerpt, stateOf } from "../src/worktrees.ts"
+import { describe, excerpt, stateOf, withSubagents } from "../src/worktrees.ts"
 
 const idle = { time: { busy: 1, idle: 2 } }
 
@@ -22,6 +22,21 @@ test("stateOf: waiting first, then working, failed, interrupted, idle", () => {
     stateOf(idle, { content: [{ type: "tool", name: "question", state: { status: "completed" } }] }, false),
     "idle",
   )
+})
+
+test("withSubagents: a subagent waiting makes it waiting, else one working makes it working, else its own state", () => {
+  const quiet = { info: idle, waiting: false }
+  const working = { info: { time: { busy: 3 } }, waiting: false } // its first run
+  const asking = { info: idle, waiting: true }
+  for (const own of ["idle", "failed", "interrupted"]) {
+    assert.equal(withSubagents(own, []), own)
+    assert.equal(withSubagents(own, [quiet]), own)
+    assert.equal(withSubagents(own, [quiet, working]), "working")
+    assert.equal(withSubagents(own, [working, asking]), "waiting for the user")
+  }
+  assert.equal(withSubagents("working", [quiet]), "working")
+  assert.equal(withSubagents("working", [asking]), "waiting for the user")
+  assert.equal(withSubagents("waiting for the user", [working]), "waiting for the user")
 })
 
 test("excerpt: the answer's text on one line, cut with an ellipsis", () => {
